@@ -15,7 +15,7 @@
 BASE_URL="${KEYBOX_BASE_URL:-https://botkey.netlify.app}"
 KEY_URL="$BASE_URL/key"
 
-CONFIG_DIR=/data/adb/tricky_store
+CONFIG_DIR="${KEYBOX_CONFIG_DIR:-/data/adb/tricky_store}"
 TARGET="$CONFIG_DIR/keybox.xml"
 
 log() { echo "keybox_fetch: $*"; }
@@ -102,8 +102,9 @@ if [ ! -s "$TMP/keybox.xml" ]; then
     log "base64 decode produced empty output — bad payload."
     exit 1
 fi
-if ! head -c 4096 "$TMP/keybox.xml" | grep -q "Keybox"; then
-    log "decoded payload does not look like a keybox — discarding."
+VALIDATOR="$SELF_DIR/validate_keybox.sh"
+if [ ! -f "$VALIDATOR" ] || ! sh "$VALIDATOR" "$TMP/keybox.xml"; then
+    log "decoded payload failed structural keybox validation — discarding."
     exit 1
 fi
 
@@ -117,7 +118,14 @@ if [ -n "$DISK_HASH" ] && [ "$DISK_HASH" = "$NEW_XML_HASH" ]; then
     exit 2
 fi
 
-# ---- Atomic replace ----
+# ---- Backup and atomic replace ----
+if [ -s "$TARGET" ]; then
+    cp -p "$TARGET" "$CONFIG_DIR/keybox.xml.previous" || {
+        log "could not preserve previous keybox — refusing replacement."
+        exit 1
+    }
+    chmod 600 "$CONFIG_DIR/keybox.xml.previous"
+fi
 mv -f "$TMP/keybox.xml" "$TARGET" || { log "mv to $TARGET failed."; exit 1; }
 chmod 600 "$TARGET"
 # Vestigial state file from older versions — clean up so it doesn't

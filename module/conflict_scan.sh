@@ -1,15 +1,7 @@
 #!/system/bin/sh
-# Scan installed modules for known conflicts with AlwaysStrong and disable
-# them. Called at install time (customize.sh) AND on every boot (service.sh),
-# because users do install conflicting modules after AlwaysStrong is already
-# in place, and the symptoms (TEE getting hooked twice, target.txt fights,
-# zygisk double-hooks) look like AlwaysStrong is broken.
-#
-# Disabling rather than deleting on every boot: the user's root manager
-# may already have processed the module list; a `disable` marker is honored
-# by Magisk/KSU/APatch at next boot, while `remove` schedules deletion.
-# We do both, plus rm -rf for already-applied state. customize.sh handles
-# install-time bulk removal; this script handles steady-state monitoring.
+# Report known conflicts without modifying the user's modules. Called on every
+# boot so a newly installed conflict is visible in the log, while ownership of
+# enable/disable/removal decisions stays with the user.
 
 CONFLICTS='
 playintegrityfix
@@ -37,25 +29,20 @@ specter
 
 MODPATH="${MODPATH:-/data/adb/modules/tricky_store}"
 LOG=${1:-/dev/null}
+MODULES_DIR="${ALWAYSSTRONG_MODULES_DIR:-/data/adb/modules}"
 SELF_BASENAME=$(basename "$MODPATH")
-removed=0
+found=0
 
 for c in $CONFLICTS; do
     [ "$c" = "$SELF_BASENAME" ] && continue
-    d="/data/adb/modules/$c"
+    d="$MODULES_DIR/$c"
     [ -d "$d" ] || continue
-
-    # Belt-and-braces: mark for both disable and removal so the next boot
-    # picks whichever the root manager honors first.
-    touch "$d/disable" "$d/remove" 2>/dev/null
-    # Run upstream uninstall.sh if present — some modules use it to revert
-    # persist-prop changes that would otherwise survive removal.
-    [ -f "$d/uninstall.sh" ] && sh "$d/uninstall.sh" 2>/dev/null
-    # Stale modules_update copies become next-boot installs if we leave them.
-    [ -d "/data/adb/modules_update/$c" ] && rm -rf "/data/adb/modules_update/$c" 2>/dev/null
-    removed=$((removed + 1))
-    echo "disabled conflicting module: $c" >> "$LOG" 2>/dev/null
+    if [ -f "$d/disable" ] || [ -f "$d/remove" ]; then
+        continue
+    fi
+    found=$((found + 1))
+    echo "active conflicting module: $c" >> "$LOG" 2>/dev/null
 done
 
 # Tell the caller how many we found, so service.sh can decide whether to log.
-exit $removed
+exit $found
