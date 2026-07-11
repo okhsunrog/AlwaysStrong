@@ -72,13 +72,12 @@ fi
 
 # --- Conflict re-scan on every boot ---
 # A user can install a conflicting module AFTER they've installed AlwaysStrong
-# (the install-time scan in customize.sh only fires once). Re-run the same
-# disable-known-conflicts pass at every boot so a fresh install of e.g.
-# playintegrityfix doesn't silently break our hooks.
+# (the install-time scan in customize.sh only fires once). Report the conflict
+# without changing another module behind the user's back.
 if [ -x "$MODDIR/conflict_scan.sh" ]; then
-    MODPATH="$MODDIR" sh "$MODDIR/conflict_scan.sh" >/dev/null 2>&1
+    MODPATH="$MODDIR" sh "$MODDIR/conflict_scan.sh" "$logfile1" >/dev/null 2>&1
     n=$?
-    [ "$n" -gt 0 ] && log -t "AlwaysStrong" "disabled $n conflicting module(s) at boot"
+    [ "$n" -gt 0 ] && log -t "AlwaysStrong" "detected $n active conflicting module(s); resolve manually"
 fi
 
 # --- Wait for boot, then start TEE simulator ---

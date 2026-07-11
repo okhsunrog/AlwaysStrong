@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # shellcheck disable=SC2034
 SKIPUNZIP=1
 MIN_SDK=29
@@ -33,8 +34,9 @@ for proc in TEESimulator supervisor daemon ta-enhanced; do
 done
 pkill -9 -f TEESimulator 2>/dev/null || true
 
-# --- conflict cleanup (19 known modules) ---------------------------------
+# --- non-destructive conflict check --------------------------------------
 CONFLICTS=0
+CONFLICT_NAMES=""
 for c in \
   playintegrityfix playintegrityfork play_integrity_fix \
   playcurl playcurlNEXT \
@@ -48,22 +50,25 @@ for c in \
   cp_dir="/data/adb/modules/$c"
   if [ -d "$cp_dir" ] && [ "$(basename "$cp_dir")" != "$(basename "$MODPATH")" ]; then
     CONFLICTS=$((CONFLICTS+1))
-    [ -f "$cp_dir/uninstall.sh" ] && sh "$cp_dir/uninstall.sh" 2>/dev/null || true
-    touch "$cp_dir/disable" "$cp_dir/remove"
-    rm -rf "$cp_dir" 2>/dev/null
+    CONFLICT_NAMES="$CONFLICT_NAMES $c"
   fi
-  [ -d "/data/adb/modules_update/$c" ] && rm -rf "/data/adb/modules_update/$c" 2>/dev/null
+  if [ -d "/data/adb/modules_update/$c" ]; then
+    CONFLICTS=$((CONFLICTS+1))
+    CONFLICT_NAMES="$CONFLICT_NAMES ${c}(pending)"
+  fi
 done
 if [ $CONFLICTS -eq 0 ]; then
   ui_print "no conflicting modules"
 else
-  ui_print "removed $CONFLICTS conflicting module(s)"
+  ui_print "conflicting modules detected:$CONFLICT_NAMES"
+  ui_print "AlwaysStrong did not change or remove them"
+  abort "disable/remove conflicts manually, reboot, then install again"
 fi
 
 # --- extract our scripts + configs ---------------------------------------
 for f in module.prop service.sh post-fs-data.sh action.sh \
          uninstall.sh common_func.sh common_setup.sh sepolicy.rule \
-         keybox_fetch.sh build_target_txt.sh status_fetch.sh description.txt \
+         keybox_fetch.sh validate_keybox.sh build_target_txt.sh status_fetch.sh description.txt \
          rom_spoof_block.sh conflict_scan.sh sync_patch.sh \
          autopif4.sh killpi.sh migrate.sh \
          app_replace_list.txt example.pif.prop target.txt daemon ; do
@@ -106,13 +111,19 @@ done
 install_file "classes.dex" "$MODPATH"
 ui_print "PIF zygisk installed ($ZN ABIs)"
 
-# --- aswatcher native binary (inotify target.txt + Xposed exclude + conflict)
+# --- native watcher + TLS fetcher ----------------------------------------
 mkdir -p "$MODPATH/bin/$ABI_DIR"
 if unzip -l "$ZIPFILE" 2>/dev/null | grep -q "bin/$ABI_DIR/aswatcher"; then
   install_file "bin/$ABI_DIR/aswatcher" "$MODPATH/bin/$ABI_DIR"
   chmod 755 "$MODPATH/bin/$ABI_DIR/aswatcher"
 else
   ui_print "warning: no aswatcher binary for $ABI_DIR"
+fi
+if unzip -l "$ZIPFILE" 2>/dev/null | grep -q "bin/$ABI_DIR/asfetch"; then
+  install_file "bin/$ABI_DIR/asfetch" "$MODPATH/bin/$ABI_DIR"
+  chmod 755 "$MODPATH/bin/$ABI_DIR/asfetch"
+else
+  ui_print "warning: no asfetch binary for $ABI_DIR; keybox fetch will use system tools"
 fi
 
 chmod 755 "$MODPATH/daemon" "$MODPATH/supervisor" "$MODPATH/inject" \

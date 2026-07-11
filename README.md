@@ -46,7 +46,7 @@ If AlwaysStrong is useful to you, you can tip at [coindrop.to/evokerrr](https://
 - **Hands-off keybox too.** The same hourly service re-checks your keybox and only swaps it in when a newer one is available, restarting Play Integrity only when something actually changed.
 - **Auto target.** A native watcher follows package changes via inotify, with a full rebuild on every Action tap and hourly — **install a new app and it's added to the attestation target instantly, with no need to reopen the module or tap Action again.**
 - **Xposed-aware.** The same watcher drops Xposed / LSPosed managers from the target list, since attesting through a hooked process breaks `STRONG`.
-- **Conflict resolution.** Detects known conflicting modules (TrickyStore, other PIF / TEE forks, SafetyNet Fix, MagiskHidePropsConf, and more) and disables and removes them at install and on every boot, so a leftover module can't silently fight AlwaysStrong.
+- **Non-destructive conflict detection.** Installation stops and identifies known conflicting modules; boot-time scans report conflicts without disabling or removing the user's modules.
 - **GMS kill.** Force-stops DroidGuard (`com.google.android.gms.unstable`) and clears the Play Store on each refresh, so a new fingerprint or keybox takes effect without a reboot.
 - **Security-patch sync.** Keeps the OS / vendor / boot security-patch levels reported in attestation aligned with the spoofed fingerprint.
 - **One clean module.** PIF is binary-patched to run inside `tricky_store` — it never litters a separate `playintegrityfix` folder under `/data/adb/modules`.
@@ -68,7 +68,7 @@ The two are merged so they coexist in one module: TEESimulator's `classes.dex` i
 4. Open the module and tap **Action**.
 5. Check your verdict with a checker (Play Integrity API Checker, YASNAC, Simple PIC).
 
-The first Action tap fetches a working keybox and a fresh Pixel fingerprint and restarts Play Integrity, so there is no manual keybox step. The installer also removes conflicting standalone modules at install time (TrickyStore, PlayIntegrityFix/Fork, TEESimulator, playcurl/playcurlNEXT, SafetyNet Fix, MagiskHidePropsConf, Tricky Addon, Yurikey, and a few others).
+The first Action tap fetches a working keybox and a fresh Pixel fingerprint and restarts Play Integrity, so there is no manual keybox step. If a conflicting standalone module is installed, installation stops and names the conflict without changing it. Disable or remove the conflicting module yourself, reboot, and retry.
 
 
 ## Configuration
@@ -77,7 +77,7 @@ All config files live at `/data/adb/tricky_store/` and are reloaded automaticall
 
 ### keybox.xml
 
-The attestation keybox. Fetched automatically on the first Action tap. To use your own, place it here and it won't be overwritten. To point the auto-refresh at a different mirror, set `KEYBOX_URL` (any raw HTTPS URL that returns a valid keybox) at the top of `keybox_fetch.sh`; the script validates the payload before replacing the current file, so a bad download can't break attestation.
+The attestation keybox. Fetched automatically on the first Action tap. To keep your own keybox, place it here and disable automatic keybox refresh in the WebUI (or create `/data/adb/tricky_store/no_auto_keybox`). To point auto-refresh at a different mirror, set `KEYBOX_BASE_URL`. Downloads receive bounded structural validation before activation; the previously installed file is retained as `keybox.xml.previous` on rotation. This validation does not establish current Google trust or revocation status—the configured mirror remains responsible for serving a working keybox.
 
 ## The Action button
 
