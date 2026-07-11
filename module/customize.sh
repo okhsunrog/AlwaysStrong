@@ -111,13 +111,19 @@ done
 install_file "classes.dex" "$MODPATH"
 ui_print "PIF zygisk installed ($ZN ABIs)"
 
-# --- aswatcher native binary (inotify target.txt + Xposed exclude + conflict)
+# --- native watcher + TLS fetcher ----------------------------------------
 mkdir -p "$MODPATH/bin/$ABI_DIR"
 if unzip -l "$ZIPFILE" 2>/dev/null | grep -q "bin/$ABI_DIR/aswatcher"; then
   install_file "bin/$ABI_DIR/aswatcher" "$MODPATH/bin/$ABI_DIR"
   chmod 755 "$MODPATH/bin/$ABI_DIR/aswatcher"
 else
   ui_print "warning: no aswatcher binary for $ABI_DIR"
+fi
+if unzip -l "$ZIPFILE" 2>/dev/null | grep -q "bin/$ABI_DIR/asfetch"; then
+  install_file "bin/$ABI_DIR/asfetch" "$MODPATH/bin/$ABI_DIR"
+  chmod 755 "$MODPATH/bin/$ABI_DIR/asfetch"
+else
+  ui_print "warning: no asfetch binary for $ABI_DIR; keybox fetch will use system tools"
 fi
 
 chmod 755 "$MODPATH/daemon" "$MODPATH/supervisor" "$MODPATH/inject" \

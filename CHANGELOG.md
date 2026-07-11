@@ -1,6 +1,6 @@
 # AlwaysStrong changelog
 
-## v1.0.1-okh1
+## v1.0.1-okh2
 
 - Preserve hourly keybox/fingerprint refresh and automatic attestation targets.
 - Abort installation on conflicting modules instead of deleting them.
@@ -8,6 +8,9 @@
 - Structurally validate remotely downloaded keyboxes before activation.
 - Preserve the previous keybox as `keybox.xml.previous` before rotation.
 - Rebuild the committed native watcher/fetcher helpers from their checked-in Rust sources.
+- Actually extract the bundled native TLS fetcher during module installation;
+  upstream packaged it but only installed the watcher, causing keybox downloads
+  to fall back to unreliable BusyBox `wget`.
 
 ## v1.0.1
 

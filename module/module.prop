@@ -1,7 +1,7 @@
 id=tricky_store
 name=AlwaysStrong
-version=v1.0.1-okh1
-versionCode=10101
+version=v1.0.1-okh2
+versionCode=10102
 author=Evokerr, JingMatrix, Enginex0, osm0sis
 description=Strong Play Integrity in one drop-in module. TEE-Simulator-RS + PlayIntegrityFork, auto-refreshed. Tap Action.
 updateJson=https://raw.githubusercontent.com/okhsunrog/AlwaysStrong/main/update.json
